@@ -120,9 +120,12 @@
   }
   .hero .btn,
   .hero .btn-light {
-    width: min(100%, 280px);
-    margin: 0 auto;
+    width: max-content;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
     display: inline-flex;
+    box-sizing: border-box;
   }
 
   .intro { grid-template-columns: 1fr !important; gap: 48px !important; }
@@ -276,8 +279,12 @@ body.be-preview-mobile .hero-date {
 }
 body.be-preview-mobile .hero .btn,
 body.be-preview-mobile .hero .btn-light {
-  width: min(100%, 260px);
-  margin: 0 auto;
+  width: max-content !important;
+  max-width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  display: inline-flex !important;
+  box-sizing: border-box;
 }
 
 body.be-preview-mobile .section { padding: 64px 18px !important; }
