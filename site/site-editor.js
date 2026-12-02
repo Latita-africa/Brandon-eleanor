@@ -599,7 +599,7 @@
     sizeHandle.style.top = (rect.bottom - 14) + 'px';
     sizeHandle.style.left = (rect.right - 14) + 'px';
     sizeHandle.dataset.size = Math.round(currentFontPx(el)) + 'px';
-    sizeHandle.title = isSiteButton(el) ? 'Drag the corner to resize the whole button' : 'Drag to make text bigger or smaller';
+    sizeHandle.title = isSiteButton(el) ? 'Drag sideways for length, up or down for height' : 'Drag to make text bigger or smaller';
   }
   function placeMoveHandle(el) {
     if (!moveHandle) return;
@@ -853,23 +853,56 @@
     el.style.removeProperty('font-size');
     el.style.removeProperty('padding');
     el.style.removeProperty('min-height');
+    el.style.removeProperty('height');
     el.style.removeProperty('width');
     el.style.removeProperty('max-width');
+  }
+  function buttonFrameAt(snap, dx, dy) {
+    const parent = target?.parentElement;
+    const maxW = parent ? Math.max(140, parent.clientWidth - 4) : 720;
+    const minH = Math.max(36, Math.ceil((snap.padY || 0) * 2 + (snap.line || 16)));
+    const width = keepsFullWidth(target)
+      ? snap.width
+      : Math.min(maxW, Math.max(72, snap.width + dx * 2));
+    const height = Math.min(280, Math.max(minH, snap.height + dy));
+    return {
+      font: snap.font,
+      padY: snap.padY,
+      padX: snap.padX,
+      minH: height,
+      width,
+      height
+    };
   }
   function paintButtonLive(box) {
     if (!target) return;
     const font = Math.round(Math.min(48, Math.max(10, box.font)));
     const padY = Math.round(Math.min(40, Math.max(8, box.padY)));
     const padX = Math.round(Math.min(64, Math.max(12, box.padX)));
-    const minH = Math.round(Math.min(140, Math.max(36, box.minH)));
+    const minH = Math.round(Math.min(280, Math.max(36, box.minH)));
     target.style.setProperty('font-size', font + 'px', 'important');
     target.style.setProperty('padding', padY + 'px ' + padX + 'px', 'important');
-    target.style.setProperty('min-height', minH + 'px', 'important');
-    if (!keepsFullWidth(target)) {
-      target.style.setProperty('width', 'max-content', 'important');
-      target.style.setProperty('max-width', '100%', 'important');
+    if (box.height) {
+      const height = Math.round(box.height);
+      target.style.setProperty('height', height + 'px', 'important');
+      target.style.setProperty('min-height', height + 'px', 'important');
+    } else {
+      target.style.setProperty('min-height', minH + 'px', 'important');
     }
-    if (sizeHandle) sizeHandle.dataset.size = font + 'px';
+    if (!keepsFullWidth(target)) {
+      if (box.width) {
+        target.style.setProperty('width', Math.round(box.width) + 'px', 'important');
+        target.style.setProperty('max-width', 'none', 'important');
+      } else {
+        target.style.setProperty('width', 'max-content', 'important');
+        target.style.setProperty('max-width', '100%', 'important');
+      }
+    }
+    if (sizeHandle) {
+      sizeHandle.dataset.size = (box.width && box.height)
+        ? (Math.round(box.width) + ' × ' + Math.round(box.height))
+        : (font + 'px');
+    }
     updateOutline();
     return font;
   }
@@ -879,19 +912,29 @@
     const font = Math.round(Math.min(48, Math.max(10, box.font)));
     const padY = Math.round(Math.min(40, Math.max(8, box.padY)));
     const padX = Math.round(Math.min(64, Math.max(12, box.padX)));
-    const minH = Math.round(Math.min(140, Math.max(36, box.minH)));
+    const minH = Math.round(Math.min(280, Math.max(36, box.height || box.minH)));
     const quiet = { refresh: false, draft: false };
     setValue(targetKey, 'padding', padY + 'px ' + padX + 'px', activeScope, quiet);
     setValue(targetKey, 'font-size', String(font), activeScope, quiet);
     setValue(targetKey, 'min-height', minH + 'px', activeScope, quiet);
+    if (box.height) setValue(targetKey, 'height', Math.round(box.height) + 'px', activeScope, quiet);
     if (!keepsFullWidth(target)) {
-      setValue(targetKey, 'width', 'max-content', activeScope, quiet);
-      setValue(targetKey, 'max-width', '100%', activeScope, quiet);
+      if (box.width) {
+        setValue(targetKey, 'width', Math.round(box.width) + 'px', activeScope, quiet);
+        setValue(targetKey, 'max-width', 'none', activeScope, quiet);
+      } else {
+        setValue(targetKey, 'width', 'max-content', activeScope, quiet);
+        setValue(targetKey, 'max-width', '100%', activeScope, quiet);
+      }
     }
     clearButtonInline(target);
     saveDraft();
     if (refresh) refreshVisual();
-    if (sizeHandle) sizeHandle.dataset.size = font + 'px';
+    if (sizeHandle) {
+      sizeHandle.dataset.size = (box.width && box.height)
+        ? (Math.round(box.width) + ' × ' + Math.round(box.height))
+        : (font + 'px');
+    }
     return font;
   }
   function buttonBoxAt(start, scale) {
@@ -906,7 +949,12 @@
   function nudgeButton(scale) {
     if (!target) return;
     const start = buttonSnapshot(target);
-    const font = writeButtonBox(buttonBoxAt(start, scale), { refresh: true, recordHistory: true });
+    const box = buttonBoxAt(start, scale);
+    const next = box.font / (start.font || box.font || 1);
+    box.width = keepsFullWidth(target) ? start.width : start.width * next;
+    box.height = Math.max(36, start.height * next);
+    box.minH = box.height;
+    const font = writeButtonBox(box, { refresh: true, recordHistory: true });
     notify(scale < 1 ? 'Smaller ✓' : ('Bigger ✓ ' + font + 'px'));
   }
   function mountEasySize(root) {
@@ -1882,8 +1930,7 @@
       event.stopPropagation();
       event.stopImmediatePropagation?.();
       const rect = target.getBoundingClientRect();
-      const phone = activeScope === 'mobile' || window.matchMedia('(max-width: 699px)').matches;
-      const button = isSiteButton(target) && phone;
+      const button = isSiteButton(target);
       const snap = button ? buttonSnapshot(target) : null;
       const originX = rect.left;
       const originY = rect.top;
@@ -1895,12 +1942,10 @@
         button,
         snap,
         pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
         originX,
         originY,
-        centerX: rect.left + rect.width / 2,
-        centerY: rect.top + rect.height / 2,
-        cornerX: rect.right,
-        cornerY: rect.bottom,
         startSize,
         startDist,
         moved: false
@@ -1908,17 +1953,8 @@
       sizeHandle.classList.add('be-dragging');
       document.body.classList.add('be-resizing-text');
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* ignore */ }
-      notify(button ? 'Drag the corner — the whole button grows' : 'Drag corner to resize text');
+      notify(button ? 'Drag sideways for length, up or down for height' : 'Drag corner to resize text');
     };
-
-    function buttonResizeScale(g, x, y) {
-      const vx = g.cornerX - g.centerX;
-      const vy = g.cornerY - g.centerY;
-      const px = x - g.centerX;
-      const py = y - g.centerY;
-      const denom = vx * vx + vy * vy || 1;
-      return (px * vx + py * vy) / denom;
-    }
 
     moveHandle.addEventListener('pointerdown', beginMoveGesture);
     outline.addEventListener('pointerdown', beginMoveGesture);
@@ -1936,9 +1972,10 @@
       }
       if (gesture.kind === 'resize') {
         if (gesture.button && gesture.snap) {
-          const scale = buttonResizeScale(gesture, event.clientX, event.clientY);
-          if (Math.abs(scale - 1) > 0.02) gesture.moved = true;
-          paintButtonLive(buttonBoxAt(gesture.snap, scale));
+          const dx = event.clientX - gesture.startX;
+          const dy = event.clientY - gesture.startY;
+          if (Math.abs(dx) + Math.abs(dy) > 2) gesture.moved = true;
+          paintButtonLive(buttonFrameAt(gesture.snap, dx, dy));
           return;
         }
         const dist = Math.max(8, Math.hypot(event.clientX - gesture.originX, event.clientY - gesture.originY));
@@ -1959,10 +1996,12 @@
       }
       if (gesture.kind === 'resize') {
         if (gesture.button && gesture.snap) {
-          const scale = buttonResizeScale(gesture, event.clientX, event.clientY);
-          const font = writeButtonBox(buttonBoxAt(gesture.snap, scale), { refresh: true });
+          const dx = event.clientX - gesture.startX;
+          const dy = event.clientY - gesture.startY;
+          const frame = buttonFrameAt(gesture.snap, dx, dy);
+          writeButtonBox(frame, { refresh: true });
           endGesture();
-          notify('Button ' + font + 'px ✓');
+          notify('Button ' + Math.round(frame.width) + ' × ' + Math.round(frame.height) + ' ✓');
           return;
         }
         const dist = Math.max(8, Math.hypot(event.clientX - gesture.originX, event.clientY - gesture.originY));
@@ -1978,9 +2017,9 @@
         setTransformPosition(pos.x, pos.y, { commit: true });
       } else if (gesture.kind === 'resize') {
         if (gesture.button && gesture.snap) {
-          const font = parseFloat(target?.style?.fontSize) || gesture.snap.font;
-          const scale = font / (gesture.snap.font || font || 1);
-          writeButtonBox(buttonBoxAt(gesture.snap, scale), { refresh: true });
+          const width = parseFloat(target?.style?.width) || gesture.snap.width;
+          const height = parseFloat(target?.style?.height) || gesture.snap.height;
+          writeButtonBox({ ...gesture.snap, width, height, minH: height }, { refresh: true });
         } else {
           setFontSizeLive(currentFontPx(target), { commit: true });
         }
