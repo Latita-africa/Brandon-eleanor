@@ -795,6 +795,66 @@
     }
   }
 
+  function isSiteButton(el) {
+    if (!el || inEditor(el)) return false;
+    if (el.closest?.('header,#nav,.admin-panel,#editor')) return false;
+    return !!el.matches?.('a.btn,button.btn,.hero-monogram,#heroMonogram,#heroButton,#openRSVP,#directionsLink,#wixRsvpSend');
+  }
+  function buttonMetrics(el) {
+    const styles = editingRecord(targetKey)?.[activeScope] || {};
+    const pad = parseFloat(styles.padding);
+    const font = parseFloat(styles['font-size']);
+    const cs = getComputedStyle(el);
+    return {
+      pad: pad > 0 ? pad : Math.round(parseFloat(cs.paddingTop) || 16),
+      font: font > 0 ? font : Math.round(parseFloat(cs.fontSize) || 14)
+    };
+  }
+  function applyButtonBox(pad, font) {
+    history();
+    const py = Math.max(6, Math.round(pad));
+    const px = Math.max(14, Math.round(py * 1.75));
+    const size = Math.max(10, Math.round(font));
+    setValue(targetKey, 'padding', py + 'px ' + px + 'px', activeScope, { refresh: false, draft: true });
+    setValue(targetKey, 'font-size', String(size), activeScope, { refresh: false, draft: true });
+    setValue(targetKey, 'min-height', (py * 2 + size) + 'px', activeScope, { refresh: true, draft: true });
+    saveDraft();
+    notify('Button size updated ✓');
+    renderPanel();
+  }
+  function mountButtonSize(root) {
+    if (!isSiteButton(target)) return;
+    const now = buttonMetrics(target);
+    root.append(help('Change the whole button — the box and the letters together.'));
+    const row = document.createElement('div');
+    row.className = 'be-size-nudge';
+    btn(row, 'Button smaller', () => applyButtonBox(now.pad - 2, now.font - 1), 'be-choice');
+    btn(row, 'Button bigger', () => applyButtonBox(now.pad + 2, now.font + 1), 'be-choice');
+    root.append(row);
+    const wrap = document.createElement('div');
+    wrap.className = 'be-field be-full';
+    wrap.innerHTML = '<label>Button size</label>';
+    const sizeRow = document.createElement('div');
+    sizeRow.className = 'be-size-row';
+    const range = document.createElement('input');
+    range.type = 'range';
+    range.min = '8';
+    range.max = '40';
+    range.step = '1';
+    range.value = String(Math.min(40, Math.max(8, now.pad)));
+    const label = document.createElement('strong');
+    label.textContent = now.pad + 'px';
+    range.addEventListener('change', () => {
+      const pad = Number(range.value);
+      const font = Math.max(11, Math.round(now.font + (pad - now.pad) * 0.45));
+      applyButtonBox(pad, font);
+    });
+    range.addEventListener('input', () => { label.textContent = range.value + 'px'; });
+    sizeRow.append(range, label);
+    wrap.append(sizeRow);
+    root.append(wrap);
+  }
+
   function wordsEditor(root) {
     const rec = editingRecord(targetKey);
     const heroSpecial = target?.matches?.('#heroAmp,.amp,#heroFirst,#heroSecond,#heroMonogram,#heroEyebrow,#heroDate,#heroNames');
@@ -842,11 +902,13 @@
         updateOutline();
       }
     });
+    mountButtonSize(root);
   }
 
   function lookEditor(root) {
     const curr = editingRecord(targetKey)[activeScope] || {};
     root.append(help('On the page: drag ✥ or the gold box to move. Drag the gold corner ⤡ to resize. Buttons below also work.'));
+    mountButtonSize(root);
 
     const fontWrap = document.createElement('div');
     fontWrap.className = 'be-field be-full';
