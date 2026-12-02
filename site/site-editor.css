@@ -496,7 +496,12 @@ body.be-resizing-text * {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 8px 0 12px;
+}
+#be-studio-panel .be-size-nudge button.be-choice {
+  text-align: center;
+  font-size: 18px;
+  min-height: 64px;
 }
 #be-studio-panel .be-font-search {
   width: 100%;

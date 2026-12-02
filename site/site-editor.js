@@ -819,40 +819,31 @@
     setValue(targetKey, 'font-size', String(size), activeScope, { refresh: false, draft: true });
     setValue(targetKey, 'min-height', (py * 2 + size) + 'px', activeScope, { refresh: true, draft: true });
     saveDraft();
-    notify('Button size updated ✓');
-    renderPanel();
   }
-  function mountButtonSize(root) {
-    if (!isSiteButton(target)) return;
-    const now = buttonMetrics(target);
-    root.append(help('Change the whole button — the box and the letters together.'));
+  function mountEasySize(root) {
     const row = document.createElement('div');
     row.className = 'be-size-nudge';
-    btn(row, 'Button smaller', () => applyButtonBox(now.pad - 2, now.font - 1), 'be-choice');
-    btn(row, 'Button bigger', () => applyButtonBox(now.pad + 2, now.font + 1), 'be-choice');
+    btn(row, '− Smaller', () => {
+      if (isSiteButton(target)) {
+        const now = buttonMetrics(target);
+        applyButtonBox(now.pad - 3, now.font - 2);
+        notify('Smaller ✓');
+        return;
+      }
+      applyFontSize(currentFontPx(target) - 4, { recordHistory: true });
+      notify('Smaller ✓');
+    }, 'be-choice');
+    btn(row, '+ Bigger', () => {
+      if (isSiteButton(target)) {
+        const now = buttonMetrics(target);
+        applyButtonBox(now.pad + 3, now.font + 2);
+        notify('Bigger ✓');
+        return;
+      }
+      applyFontSize(currentFontPx(target) + 4, { recordHistory: true });
+      notify('Bigger ✓');
+    }, 'be-choice');
     root.append(row);
-    const wrap = document.createElement('div');
-    wrap.className = 'be-field be-full';
-    wrap.innerHTML = '<label>Button size</label>';
-    const sizeRow = document.createElement('div');
-    sizeRow.className = 'be-size-row';
-    const range = document.createElement('input');
-    range.type = 'range';
-    range.min = '8';
-    range.max = '40';
-    range.step = '1';
-    range.value = String(Math.min(40, Math.max(8, now.pad)));
-    const label = document.createElement('strong');
-    label.textContent = now.pad + 'px';
-    range.addEventListener('change', () => {
-      const pad = Number(range.value);
-      const font = Math.max(11, Math.round(now.font + (pad - now.pad) * 0.45));
-      applyButtonBox(pad, font);
-    });
-    range.addEventListener('input', () => { label.textContent = range.value + 'px'; });
-    sizeRow.append(range, label);
-    wrap.append(sizeRow);
-    root.append(wrap);
   }
 
   function wordsEditor(root) {
@@ -902,13 +893,12 @@
         updateOutline();
       }
     });
-    mountButtonSize(root);
+    mountEasySize(root);
   }
 
   function lookEditor(root) {
     const curr = editingRecord(targetKey)[activeScope] || {};
     root.append(help('On the page: drag ✥ or the gold box to move. Drag the gold corner ⤡ to resize. Buttons below also work.'));
-    mountButtonSize(root);
 
     const fontWrap = document.createElement('div');
     fontWrap.className = 'be-field be-full';
