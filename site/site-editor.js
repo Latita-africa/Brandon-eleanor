@@ -627,10 +627,37 @@
     picking = true;
     document.body.classList.add('be-studio-picking');
   }
-  function resolveClickTarget(raw) {
+  function elementUnderStudioChrome(event) {
+    const raw = event.target instanceof Element ? event.target : null;
+    if (!raw) return null;
+    if (raw.id !== 'be-studio-outline' && raw.id !== 'be-studio-hover') return raw;
+    const stack = document.elementsFromPoint(event.clientX, event.clientY);
+    return stack.find(node => node instanceof Element
+      && node.id !== 'be-studio-outline'
+      && node.id !== 'be-studio-hover'
+      && !node.closest?.('#be-move-handle,#be-size-handle,#be-studio-panel,#be-studio-launch,#editor,#backdrop,#editButton')) || null;
+  }
+  function footerTextLine(el, x, y) {
+    const footer = el?.closest?.('footer.footer, body > footer');
+    if (!footer) return null;
+    const lines = [...footer.querySelectorAll('[data-edit], #footerNames, #footerDate, .fine, .names')].filter(node => node !== footer);
+    if (!lines.length) return null;
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      const hit = lines.find(node => {
+        const rect = node.getBoundingClientRect();
+        return x >= rect.left - 12 && x <= rect.right + 12 && y >= rect.top - 16 && y <= rect.bottom + 16;
+      });
+      if (hit) return hit;
+    }
+    const direct = el.closest?.('[data-edit], #footerNames, #footerDate, .fine, .names');
+    return direct && footer.contains(direct) && direct !== footer ? direct : null;
+  }
+  function resolveClickTarget(raw, point) {
     if (!raw || !(raw instanceof Element) || inEditor(raw)) return null;
     let el = raw.matches(NODE_SKIP) ? raw.parentElement : raw;
     if (!el || inEditor(el)) return null;
+    const footerLine = footerTextLine(el, point?.x, point?.y);
+    if (footerLine && belongsToPage(footerLine)) return footerLine;
 
     const blocked = el.closest?.('#wixRsvpFields,#photoFormFields,#wixPhotoUploadForm,#guestSearchResults,#calendarSheet,.cal-sheet-backdrop');
     if (blocked && el.matches?.('input,select,textarea,button[type="submit"]')) return null;
@@ -664,7 +691,11 @@
       if (node.matches?.('h1,h2,h3,h4,h5,h6,p,a,button,label,li,figcaption,.btn,.eyebrow,.signature,.brand')) {
         return node;
       }
-      if (node.matches?.('section,[data-be-section],header,footer,article,figure')) {
+      if (node.matches?.('footer')) {
+        const line = footerTextLine(node, point?.x, point?.y);
+        return line || node;
+      }
+      if (node.matches?.('section,[data-be-section],header,article,figure')) {
         return node;
       }
       node = node.parentElement;
@@ -2007,9 +2038,9 @@
       return;
     }
     if (!isLiveSelectActive()) return;
-    const el = event.target instanceof Element ? event.target : null;
+    const el = elementUnderStudioChrome(event);
     if (!el || inEditor(el)) return;
-    const candidate = resolveClickTarget(el);
+    const candidate = resolveClickTarget(el, { x: event.clientX, y: event.clientY });
     if (!candidate) return;
     event.preventDefault();
     event.stopPropagation();
@@ -2020,9 +2051,9 @@
   document.addEventListener('pointermove', event => {
     if (gesture) return;
     if (!isLiveSelectActive() || !hoverOutline) return;
-    const el = event.target instanceof Element ? event.target : null;
+    const el = elementUnderStudioChrome(event);
     if (!el || inEditor(el)) { hoverOutline.style.display = 'none'; return; }
-    const candidate = resolveClickTarget(el);
+    const candidate = resolveClickTarget(el, { x: event.clientX, y: event.clientY });
     if (!candidate || candidate === target) { hoverOutline.style.display = 'none'; return; }
     placeOutline(hoverOutline, candidate);
   }, true);
