@@ -46,37 +46,37 @@
   function sanitizeHeroCenter(cfg) {
     if (!cfg || typeof cfg !== 'object') return cfg;
     delete cfg.brandLabel;
-    if (!cfg.heroMonogram || /^[A-Z]\s*&\s*[A-Z]$/i.test(String(cfg.heroMonogram).trim())) {
-      cfg.heroMonogram = 'SAVE THE DATE';
-    }
-    if (cfg.heroEyebrow && /^[A-Z]\s*&\s*[A-Z]$/i.test(String(cfg.heroEyebrow).trim())) {
-      cfg.heroEyebrow = "WE'RE GETTING MARRIED";
-    }
     const index = cfg.visualOverrides && cfg.visualOverrides.index;
     if (!index || typeof index !== 'object') return cfg;
     delete index['[data-be-section="s01"] > div:nth-of-type(2) > div:nth-of-type(1)'];
-    const keys = ['#heroMonogram', '#heroEyebrow', '#heroNames', '#heroFirst', '#heroSecond', '#heroAmp', '#heroDate', '#heroButton'];
-    for (const key of keys) {
-      const rec = index[key];
-      if (!rec || typeof rec !== 'object') continue;
-      for (const scope of ['desktop', 'mobile', 'tablet']) {
-        const styles = rec[scope];
-        if (!styles || typeof styles !== 'object') continue;
-        delete styles.top;
-        delete styles.left;
-        delete styles.right;
-        delete styles.bottom;
-        if (styles.transform && styles.transform !== 'none') styles.transform = 'none';
-        styles['text-align'] = 'center';
-        if (key === '#heroMonogram') {
-          styles.display = 'flex';
-          if (styles['font-size'] && Number(styles['font-size']) > 18) delete styles['font-size'];
-        }
-        if (key === '#heroEyebrow') {
-          styles.display = 'block';
-          styles['font-size'] = scope === 'mobile' ? '20' : '28';
-          styles['letter-spacing'] = scope === 'mobile' ? '0.22em' : '0.28em';
-        }
+    const navKeys = ['[data-edit="navStory"]', '[data-edit="navProgramme"]', '[data-edit="navVenue"]', '[data-edit="navDetails"]', '[data-edit="navRSVP"]'];
+    const navStyle = {
+      'font-family': '"Libre Baskerville", Georgia, serif',
+      'font-size': '11',
+      'font-weight': '400',
+      'letter-spacing': '0.17em',
+      'line-height': '1.25',
+      color: '#f5eedf',
+      'background-color': '#000000',
+      'background-image': 'none',
+      padding: '2px 4px',
+      border: '0',
+      display: 'inline',
+      transform: 'none'
+    };
+    for (const key of navKeys) {
+      const rec = index[key] && typeof index[key] === 'object' ? index[key] : (index[key] = {});
+      delete rec.text;
+      for (const scope of ['desktop', 'mobile', 'tablet']) rec[scope] = {...navStyle};
+    }
+    if (cfg.styleOverrides && typeof cfg.styleOverrides === 'object') {
+      for (const name of ['navStory', 'navProgramme', 'navVenue', 'navDetails', 'navRSVP']) {
+        const style = cfg.styleOverrides['edit:' + name] || (cfg.styleOverrides['edit:' + name] = {});
+        style.fontFamily = '"Libre Baskerville", Georgia, serif';
+        style.fontSize = '11';
+        style.mobileSize = '11';
+        style.weight = '400';
+        style.letterSpacing = '';
       }
     }
     return cfg;
@@ -125,11 +125,10 @@
   function ensureHeroCenterCss() {
     const css = [
       'html body #home .hero-content{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;margin-left:auto!important;margin-right:auto!important}',
-      'html body #home #heroMonogram,html body #home .hero-monogram{display:flex!important;margin:0 auto!important;transform:none!important;position:relative!important;left:auto!important;top:auto!important;font-size:clamp(12px,1.45vw,15px)!important}',
-      'html body #home #heroEyebrow,html body #home .hero-eyebrow{display:block!important;width:100%!important;max-width:min(44rem,94vw)!important;margin:14px auto 22px!important;text-align:center!important;transform:none!important;font-size:clamp(20px,2.6vw,28px)!important;letter-spacing:.28em!important}',
       'html body #home #heroNames,html body #home h1#heroNames{display:flex!important;flex-direction:column!important;align-items:center!important;text-align:center!important;transform:none!important;margin-left:auto!important;margin-right:auto!important}',
       'html body #home #heroFirst,html body #home #heroSecond,html body #home #heroAmp,html body #home #heroDate{display:block!important;margin-left:auto!important;margin-right:auto!important;text-align:center!important;transform:none!important;position:relative!important;left:auto!important;top:auto!important}',
-      'html body #home #heroButton,html body #home .hero-content .btn{display:inline-flex!important;margin-left:auto!important;margin-right:auto!important;transform:none!important;position:relative!important;left:auto!important;top:auto!important}'
+      'html body #home #heroButton,html body #home .hero-content .btn{display:inline-flex!important;margin-left:auto!important;margin-right:auto!important;transform:none!important;position:relative!important;left:auto!important;top:auto!important}',
+      'html body header.header #nav a,html body header.header #nav a.nav-rsvp{font-family:"Libre Baskerville",Georgia,serif!important;font-size:11px!important;font-weight:400!important;font-style:normal!important;letter-spacing:.17em!important;line-height:1.25!important;text-transform:uppercase!important;color:#f5eedf!important;background-color:#000!important;background-image:none!important;padding:2px 4px!important;margin:0!important;border:0!important;display:inline!important;box-shadow:none!important;transform:none!important}'
     ].join('');
     let style = document.getElementById('be-hero-center-fix');
     if (!style) {

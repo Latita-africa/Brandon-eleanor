@@ -519,13 +519,10 @@
     if (style.textContent !== css) style.textContent = css;
     for (const [key, rec] of Object.entries(recordMap())) {
       const el = resolve(key); if (!el) continue;
-      if (typeof rec.text === 'string' && (isTextSafe(el) || el.matches?.('#heroAmp,.amp,#heroFirst,#heroSecond,#heroMonogram,#heroDate'))) {
+      if (typeof rec.text === 'string' && (isTextSafe(el) || el.matches?.('#heroAmp,.amp,#heroFirst,#heroSecond,#heroMonogram,#heroEyebrow,#heroDate'))) {
 
         let normalized = String(rec.text).replace(/\r\n/g, '\n');
-        // Never let old overrides put initials on the calendar button or SAVE THE DATE on the nav brand.
-        if (el.id === 'heroMonogram' && /^[A-Z]\s*&\s*[A-Z]$/i.test(normalized.trim())) normalized = 'SAVE THE DATE';
         if (el.id === 'brand' || el.dataset?.edit === 'brandLabel') continue;
-        if (el.id === 'heroEyebrow' && /^[A-Z]\s*&\s*[A-Z]$/i.test(normalized.trim())) continue;
         if ((el.innerText || el.textContent || '').replace(/\r\n/g, '\n') !== normalized) {
           el.textContent = normalized;
         }
@@ -800,7 +797,7 @@
 
   function wordsEditor(root) {
     const rec = editingRecord(targetKey);
-    const heroSpecial = target?.matches?.('#heroAmp,.amp,#heroFirst,#heroSecond,#heroMonogram,#heroDate,#heroNames');
+    const heroSpecial = target?.matches?.('#heroAmp,.amp,#heroFirst,#heroSecond,#heroMonogram,#heroEyebrow,#heroDate,#heroNames');
     if (!isTextSafe(target) && !heroSpecial) {
       root.append(help('That spot has lots of words together. Tap a smaller line of writing on the page.'));
       return;
@@ -1237,81 +1234,43 @@
   function sanitizeHeroLabels(cfg) {
     if (!cfg || typeof cfg !== 'object') return cfg;
     delete cfg.brandLabel;
-    if (!cfg.heroMonogram || /^[A-Z]\s*&\s*[A-Z]$/i.test(String(cfg.heroMonogram).trim())) {
-      cfg.heroMonogram = 'SAVE THE DATE';
-    }
-    if (cfg.heroEyebrow && /^[A-Z]\s*&\s*[A-Z]$/i.test(String(cfg.heroEyebrow).trim())) {
-      cfg.heroEyebrow = "WE'RE GETTING MARRIED";
-    }
-    if (cfg.styleOverrides && typeof cfg.styleOverrides === 'object') {
-      const eye = cfg.styleOverrides['edit:heroEyebrow'] || (cfg.styleOverrides['edit:heroEyebrow'] = {});
-      if (!eye.fontSize || Number(eye.fontSize) < 22) eye.fontSize = '28';
-      if (!eye.fontFamily) eye.fontFamily = 'Cormorant Garamond, Georgia, serif';
-    }
     const index = cfg.visualOverrides && cfg.visualOverrides.index;
     if (index && typeof index === 'object') {
-      // Old selector forced "B & E" / huge type onto the first hero-content div (eyebrow).
+      // Old selector forced "B & E" onto the first hero-content div.
       delete index['[data-be-section="s01"] > div:nth-of-type(2) > div:nth-of-type(1)'];
-      if (index['#heroMonogram'] && index['#heroMonogram'].text && /^[A-Z]\s*&\s*[A-Z]$/i.test(String(index['#heroMonogram'].text).trim())) {
-        delete index['#heroMonogram'].text;
+      const navKeys = ['[data-edit="navStory"]', '[data-edit="navProgramme"]', '[data-edit="navVenue"]', '[data-edit="navDetails"]', '[data-edit="navRSVP"]'];
+      const navStyle = {
+        'font-family': '"Libre Baskerville", Georgia, serif',
+        'font-size': '11',
+        'font-weight': '400',
+        'letter-spacing': '0.17em',
+        'line-height': '1.25',
+        'text-transform': 'uppercase',
+        color: '#f5eedf',
+        'background-color': '#000000',
+        'background-image': 'none',
+        padding: '2px 4px',
+        border: '0',
+        display: 'inline',
+        transform: 'none'
+      };
+      for (const key of navKeys) {
+        const rec = index[key] && typeof index[key] === 'object' ? index[key] : (index[key] = {});
+        delete rec.text;
+        for (const scope of ['desktop', 'mobile', 'tablet']) rec[scope] = {...navStyle};
+      }
+      if (cfg.styleOverrides && typeof cfg.styleOverrides === 'object') {
+        for (const name of ['navStory', 'navProgramme', 'navVenue', 'navDetails', 'navRSVP']) {
+          const style = cfg.styleOverrides['edit:' + name] || (cfg.styleOverrides['edit:' + name] = {});
+          style.fontFamily = '"Libre Baskerville", Georgia, serif';
+          style.fontSize = '11';
+          style.mobileSize = '11';
+          style.weight = '400';
+          style.letterSpacing = '';
+        }
       }
       if (index['#brand'] && /save the date/i.test(String(index['#brand'].text || ''))) {
         delete index['#brand'].text;
-      }
-      // Kill old drag offsets that shove the hero stack off-center.
-      const centeredKeys = ['#heroMonogram', '#heroEyebrow', '#heroNames', '#heroFirst', '#heroSecond', '#heroAmp', '#heroDate', '#heroButton'];
-      for (const key of centeredKeys) {
-        const rec = index[key];
-        if (!rec || typeof rec !== 'object') continue;
-        for (const scope of ['desktop', 'mobile', 'tablet']) {
-          const styles = rec[scope];
-          if (!styles || typeof styles !== 'object') continue;
-          delete styles.top;
-          delete styles.left;
-          delete styles.right;
-          delete styles.bottom;
-          if (typeof styles.transform === 'string' && styles.transform !== 'none') {
-            styles.transform = 'none';
-          }
-          styles['text-align'] = 'center';
-          if (key === '#heroMonogram') {
-            styles.display = 'flex';
-            if (styles['font-size'] && Number(styles['font-size']) > 18) delete styles['font-size'];
-          } else if (key === '#heroEyebrow') {
-            styles.display = 'block';
-            styles['font-size'] = scope === 'mobile' ? '20' : '28';
-            styles['letter-spacing'] = scope === 'mobile' ? '0.22em' : '0.28em';
-          } else if (key === '#heroNames') {
-            styles.display = 'flex';
-          } else if (key === '#heroFirst' || key === '#heroSecond' || key === '#heroAmp' || key === '#heroDate') {
-            styles.display = 'block';
-          } else if (key === '#heroButton') {
-            styles.display = 'inline-flex';
-          }
-        }
-      }
-      // Ensure eyebrow + monogram records exist with centered defaults.
-      index['#heroEyebrow'] = index['#heroEyebrow'] || { desktop: {}, mobile: {}, tablet: {} };
-      index['#heroMonogram'] = index['#heroMonogram'] || { desktop: {}, mobile: {}, tablet: {} };
-      for (const scope of ['desktop', 'mobile']) {
-        index['#heroEyebrow'][scope] = {
-          ...(index['#heroEyebrow'][scope] || {}),
-          display: 'block',
-          position: 'relative',
-          transform: 'none',
-          'text-align': 'center',
-          'font-size': scope === 'mobile' ? '20' : '28',
-          'letter-spacing': scope === 'mobile' ? '0.22em' : '0.28em'
-        };
-        index['#heroMonogram'][scope] = {
-          ...(index['#heroMonogram'][scope] || {}),
-          display: 'flex',
-          position: 'relative',
-          transform: 'none'
-        };
-        if (index['#heroMonogram'][scope]['font-size'] && Number(index['#heroMonogram'][scope]['font-size']) > 18) {
-          delete index['#heroMonogram'][scope]['font-size'];
-        }
       }
     }
     return cfg;

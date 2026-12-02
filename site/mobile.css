@@ -46,15 +46,21 @@
   .nav.open { display: flex; }
   .nav a,
   .nav .nav-rsvp {
-    font-size: 12px !important;
-    letter-spacing: .14em !important;
+    font-family: "Libre Baskerville", Georgia, serif !important;
+    font-size: 11px !important;
+    font-weight: 400 !important;
+    letter-spacing: .17em !important;
+    line-height: 1.25 !important;
+    text-transform: uppercase !important;
     color: #f5eedf !important;
-    background: #000 !important;
+    background-color: #000 !important;
+    background-image: none !important;
     border: 0 !important;
     padding: 2px 4px !important;
-    margin: 6px 0;
+    margin: 8px 0 0 !important;
     display: inline !important;
-    text-align: left;
+    box-shadow: none !important;
+    transform: none !important;
   }
   .nav .nav-rsvp {
     margin-top: 10px;
@@ -80,12 +86,12 @@
   .hero-monogram:after { width: 22px; }
   .hero-eyebrow,
   #heroEyebrow {
-    font-size: 20px !important;
-    letter-spacing: .22em !important;
+    font-size: 20px;
+    letter-spacing: .22em;
     max-width: min(94vw, 34rem);
-    margin-left: auto !important;
-    margin-right: auto !important;
-    text-align: center !important;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
   }
   .hero h1,
   #heroNames {
@@ -142,7 +148,7 @@
     line-height: .94 !important;
   }
   .hero-eyebrow,
-  #heroEyebrow { font-size: 18px !important; letter-spacing: .2em !important; text-align: center !important; }
+  #heroEyebrow { font-size: 18px; letter-spacing: .2em; text-align: center; }
   .hero-date {
     font-size: 10px !important;
     letter-spacing: .12em !important;
@@ -241,9 +247,9 @@ body.be-studio-open.be-preview-mobile .hero-footer {
 body.be-preview-mobile .hero-monogram { font-size: 18px; }
 body.be-preview-mobile .hero-eyebrow,
 body.be-preview-mobile #heroEyebrow {
-  font-size: 18px !important;
-  letter-spacing: .2em !important;
-  text-align: center !important;
+  font-size: 18px;
+  letter-spacing: .2em;
+  text-align: center;
 }
 body.be-preview-mobile .hero h1,
 body.be-preview-mobile #heroNames {
