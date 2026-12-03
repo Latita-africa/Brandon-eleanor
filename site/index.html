@@ -525,6 +525,117 @@ applyEditorVisibility();window.addEventListener('hashchange',applyEditorVisibili
   window.addEventListener('scroll',sync,{passive:true});
 })();
 
+// RSVP links glide slowly through each section with a brief breath, then settle on the RSVP.
+(function slowRsvpScroll(){
+  let frame = 0;
+  let tour = 0;
+  function headerOffset(){
+    const header = document.querySelector('.header');
+    return (header ? header.offsetHeight : 72) + 12;
+  }
+  function sectionTop(el){
+    return Math.max(0, el.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0) - headerOffset());
+  }
+  function stopsToward(dest){
+    const here = window.scrollY || window.pageYOffset || 0;
+    const end = sectionTop(dest);
+    const stops = [...document.querySelectorAll('main > section')].filter(el => {
+      const y = sectionTop(el);
+      return y > here + 48 && y <= end + 8;
+    });
+    if (!stops.includes(dest)) stops.push(dest);
+    return stops;
+  }
+  function instantScroll(y){
+    try {
+      window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+    } catch {
+      window.scrollTo(0, y);
+    }
+  }
+  // Gentle ease into each section, brief pause, then smooth settle on RSVP.
+  function curve(p){
+    return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+  }
+  function glideTo(dest){
+    const id = ++tour;
+    cancelAnimationFrame(frame);
+    const root = document.documentElement;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.style.scrollBehavior = 'auto';
+    if (reduce) {
+      instantScroll(sectionTop(dest));
+      root.style.scrollBehavior = '';
+      return;
+    }
+    const stops = stopsToward(dest);
+    const startY = window.scrollY || window.pageYOffset || 0;
+    const segments = [];
+    const pauseMs = 320;
+    let prevY = startY;
+    let cursor = 0;
+    for (let i = 0; i < stops.length; i++) {
+      const targetY = sectionTop(stops[i]);
+      const dist = Math.abs(targetY - prevY);
+      if (dist < 12) continue;
+      const dur = Math.min(2800, Math.max(1650, dist * 1.65));
+      const isLast = i === stops.length - 1;
+      segments.push({ from: prevY, to: targetY, tStart: cursor, dur, pause: isLast ? 0 : pauseMs });
+      cursor += dur + (isLast ? 0 : pauseMs);
+      prevY = targetY;
+    }
+    if (!segments.length) {
+      root.style.scrollBehavior = '';
+      return;
+    }
+    const totalMs = cursor;
+    const t0 = performance.now();
+    const step = now => {
+      if (id !== tour) return;
+      const elapsed = now - t0;
+      if (elapsed >= totalMs) {
+        instantScroll(segments[segments.length - 1].to);
+        root.style.scrollBehavior = '';
+        return;
+      }
+      let seg = segments[segments.length - 1];
+      for (let i = 0; i < segments.length; i++) {
+        if (elapsed <= segments[i].tStart + segments[i].dur + segments[i].pause) {
+          seg = segments[i];
+          break;
+        }
+      }
+      const local = elapsed - seg.tStart;
+      const y = local >= seg.dur
+        ? seg.to
+        : seg.from + (seg.to - seg.from) * curve(Math.min(1, Math.max(0, local / seg.dur)));
+      instantScroll(y);
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+  function cancelTour(){
+    tour++;
+    cancelAnimationFrame(frame);
+    document.documentElement.style.scrollBehavior = '';
+  }
+  window.addEventListener('wheel', cancelTour, {passive:true});
+  window.addEventListener('touchstart', cancelTour, {passive:true});
+  document.addEventListener('keydown', event => {
+    if (['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(event.key)) cancelTour();
+  });
+  document.addEventListener('click', event => {
+    const link = event.target instanceof Element ? event.target.closest('a[href="#rsvp"], #heroButton, a.nav-rsvp') : null;
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const dest = document.getElementById('rsvp');
+    if (!dest) return;
+    event.preventDefault();
+    document.getElementById('nav')?.classList.remove('open');
+    if (location.hash !== '#rsvp') history.pushState(null, '', '#rsvp');
+    glideTo(dest);
+  });
+})();
+
 
 // Invitation studio: text size and appearance control, scoped to each editable element.
 const EDITABLE_STYLE_TARGETS = [
